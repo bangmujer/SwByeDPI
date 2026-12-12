@@ -16,6 +16,14 @@ jobs:
           LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
           xcodebuild -version
+      - name: Fix Tun2SocksKit binary checksum
+        run: |
+          # Tun2SocksKit 5.20.0 declares checksum a915e2e781ec652aa2697abf96bf58ef9de73d119b2aa5f7ab0bd6ae7c243f47 for HevSocks5Tunnel, but the published 5.20.0 artifact's checksum is cef448483aecf8f5bf600fe14ae34c986409978e0c07309d851bb3aa12a65030 (as fixed on Tun2SocksKit's main branch). Resolve once so the package checkout exists, patch only that checkout on the runner, then let the builds below reuse it.
+          xcodebuild -project SwByeDPI.xcodeproj -scheme ByeDPI -resolvePackageDependencies || true
+          CHECKOUT="$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -path '*SourcePackages/checkouts/Tun2SocksKit' | head -n 1)"
+          test -n "$CHECKOUT"
+          sed -i '' 's/a915e2e781ec652aa2697abf96bf58ef9de73d119b2aa5f7ab0bd6ae7c243f47/cef448483aecf8f5bf600fe14ae34c986409978e0c07309d851bb3aa12a65030/' "$CHECKOUT/Package.swift"
+          grep -F 'cef448483aecf8f5bf600fe14ae34c986409978e0c07309d851bb3aa12a65030' "$CHECKOUT/Package.swift"
       - name: Build ByeDPI (foreground SOCKS)
         run: |
           xcodebuild -project SwByeDPI.xcodeproj -scheme ByeDPI -destination 'generic/platform=iOS' -configuration Release -skipPackagePluginValidation -skipMacroValidation -archivePath build/ByeDPI.xcarchive archive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO PROVISIONING_PROFILE="" CODE_SIGN_ENTITLEMENTS="" GCC_WARN_INHIBIT_ALL_WARNINGS=YES
