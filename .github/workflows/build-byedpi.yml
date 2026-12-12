@@ -1,0 +1,40 @@
+name: "Build ByeDPI SOCKS (unsigned)"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: [.github/workflows/build-byedpi.yml]
+
+jobs:
+  build-socks:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select latest Xcode
+        run: |
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          xcodebuild -version
+      - name: Build ByeDPI (foreground SOCKS)
+        run: |
+          xcodebuild -project SwByeDPI.xcodeproj -scheme ByeDPI -destination 'generic/platform=iOS' -configuration Release -skipPackagePluginValidation -skipMacroValidation -archivePath build/ByeDPI.xcarchive archive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO PROVISIONING_PROFILE="" CODE_SIGN_ENTITLEMENTS="" GCC_WARN_INHIBIT_ALL_WARNINGS=YES
+          mkdir -p build/ipa-ByeDPI/Payload
+          cp -R build/ByeDPI.xcarchive/Products/Applications/ByeDPI.app build/ipa-ByeDPI/Payload/
+          (cd build/ipa-ByeDPI && zip -qr ByeDPI-unsigned.ipa Payload)
+          ls -lh build/ipa-ByeDPI/
+      - name: Build ByeDPIBg (SOCKS + background audio)
+        run: |
+          xcodebuild -project SwByeDPI.xcodeproj -scheme ByeDPIBg -destination 'generic/platform=iOS' -configuration Release -skipPackagePluginValidation -skipMacroValidation -archivePath build/ByeDPIBg.xcarchive archive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO PROVISIONING_PROFILE="" CODE_SIGN_ENTITLEMENTS="" GCC_WARN_INHIBIT_ALL_WARNINGS=YES
+          mkdir -p build/ipa-ByeDPIBg/Payload
+          cp -R build/ByeDPIBg.xcarchive/Products/Applications/ByeDPI.app build/ipa-ByeDPIBg/Payload/
+          (cd build/ipa-ByeDPIBg && zip -qr ByeDPIBg-unsigned.ipa Payload)
+          ls -lh build/ipa-ByeDPIBg/
+      - name: Upload IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: byedpi-socks-unsigned-ipas
+          path: |
+            build/ipa-ByeDPI/*.ipa
+            build/ipa-ByeDPIBg/*.ipa
+          retention-days: 30
